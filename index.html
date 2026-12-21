@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>佳句朗讀</title>
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#eef4f6);--sea:light-dark(#bfe3ee,#17394a);--acc:#d6127e;--line:light-dark(#d9dccb,#24414f);--ok:light-dark(#1d7a3a,#5fd38a);--bad:light-dark(#b3261e,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 system-ui,"Noto Sans TC",sans-serif;overflow-x:clip}
+button,select{font:inherit;min-height:44px;border-radius:22px;border:0;padding:0 18px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+header{background:var(--sea);padding:24px 16px 20px}
+header>div,main,section{max-width:760px;margin:auto}
+h1{font-size:32px;line-height:1.1;margin:0 0 8px;font-weight:800}
+header p{margin:0 0 14px}
+#all{background:var(--acc);color:#fff;font-weight:800}
+#stop{background:transparent;color:var(--ink);border:2px solid var(--ink);margin-inline-start:8px}
+.sp{display:flex;align-items:center;gap:12px;margin:0 0 10px;font-weight:800}
+.sp input{flex:1;accent-color:var(--acc);height:44px}
+.sp output{width:4.5em;text-align:end}
+.sp select{flex:1;background:var(--bg);color:var(--ink);border:2px solid var(--ink);font-size:16px;padding:0 12px}
+.pre{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}
+.pre button{background:transparent;color:var(--ink);border:2px solid var(--ink);min-height:40px;padding:0 14px}
+.pre button.sel{background:var(--ink);color:var(--sea)}
+.wm{display:flex;align-items:center;gap:10px;font-weight:800;min-height:44px;margin:0 0 6px}
+.wm input{width:24px;height:24px;accent-color:var(--acc)}
+[hidden]{display:none!important}
+.note{font-size:14px;margin:10px 0 0}
+main{padding:0 16px}
+.card{border-bottom:1px solid var(--line);padding:20px 0}
+.n{color:var(--acc);font-weight:800}
+.en{font-size:22px;font-weight:800;line-height:1.3;margin:4px 0}
+.en span.w{border-radius:6px;padding:0 2px}
+.en span.w.on{background:var(--acc);color:#fff}
+.en span.w.ok{color:var(--ok)}
+.en span.w.miss{color:var(--bad);text-decoration:underline wavy}
+.zh{margin:0 0 12px;opacity:.85}
+.card button{background:var(--ink);color:var(--bg);margin:0 8px 8px 0}
+.card button.mic{background:var(--acc);color:#fff}
+.card button.mic.rec{background:var(--bad);animation:p 1s infinite alternate}
+.card button.del{background:transparent;color:var(--bad);border:2px solid var(--bad)}
+@keyframes p{to{opacity:.6}}
+@media (prefers-reduced-motion:reduce){.card button.mic.rec{animation:none}}
+.card.on .en{color:var(--acc)}
+.res{display:flex;align-items:center;gap:14px;margin-top:6px}
+.pct{font-size:40px;font-weight:800;line-height:1}
+.heard{font-size:15px}
+.heard b{display:block;font-size:13px;opacity:.7}
+section{padding:24px 16px 48px}
+details{border:2px solid var(--line);border-radius:16px;padding:12px 16px}
+summary{font-weight:800;cursor:pointer;min-height:32px}
+textarea{width:100%;min-height:150px;font:16px/1.5 inherit;background:var(--bg);color:var(--ink);border:2px solid var(--ink);border-radius:12px;padding:10px;margin:8px 0}
+#addbtn{background:var(--acc);color:#fff;font-weight:800}
+#clr{background:transparent;color:var(--bad);border:2px solid var(--bad);margin-inline-start:8px}
+code{background:var(--sea);padding:0 4px;border-radius:4px}
+</style>
+</head>
+<body>
+<header><div>
+<h1>英文佳句朗讀</h1>
+<p>先聽「▶ 播放」，再按「🎤 跟讀」自己唸一次，看看有幾 % 像。</p>
+<div class="sp"><label for="voice">聲音</label><select id="voice"><option value="">（載入中…）</option></select></div>
+<div class="sp"><label for="rate">速度</label><input id="rate" type="range" min="0.1" max="1.2" step="0.05" value="0.6"><output id="rv">0.60×</output></div>
+<div class="pre" id="pre"><button data-p="0.2">超慢</button><button data-p="0.4">很慢</button><button data-p="0.6">慢</button><button data-p="0.8">稍慢</button><button data-p="1">正常</button></div>
+<label class="wm"><input id="word" type="checkbox"> 逐字慢讀（一個字一個字唸）</label>
+<div class="sp" id="gapbox" hidden><label for="gap">字間停頓</label><input id="gap" type="range" min="0.2" max="3" step="0.1" value="0.8"><output id="gv">0.8 秒</output></div>
+<button id="all">▶ 全部播放</button><button id="stop">停止</button>
+<p id="warn" class="note" hidden>這台裝置沒有英文語音，請改用 Chrome 開啟。</p>
+<p id="micwarn" class="note" hidden>這個瀏覽器不支援語音辨識，請用電腦或 Android 的 Chrome 開啟，才能跟讀評分。</p>
+</div></header>
+
+<main id="list"></main>
+
+<section>
+<details>
+<summary>＋ 自己新增佳句</summary>
+<p class="note">一行一句，英文和中文用 <code>|</code> 隔開；對話句用 <code>/</code> 分開兩個人說的話。例如：<br>
+<code>I like apples. | 我喜歡蘋果。</code><br>
+<code>Can you swim? / Yes, I can. | A：你會游泳嗎？ B：會。</code></p>
+<label for="newtxt" class="note">新增的句子只存在這台裝置的這個瀏覽器裡。</label>
+<textarea id="newtxt" placeholder="I like apples. | 我喜歡蘋果。"></textarea>
+<button id="addbtn">加入</button><button id="clr">清除自己新增的句子</button>
+<p id="addmsg" class="note" role="status"></p>
+</details>
+</section>
+
+<script>
+/* =====================================================================
+   佳句資料：要增加佳句，在這裡照格式往下加一行即可
+   n  = 編號
+   en = 英文（對話句放兩句，例如 ["Can't Sherry play the violin?","Yes, she can."]）
+   lab = 對話標籤（可省略），例如 ["A: ","B: "]
+   zh = 中文翻譯
+   ===================================================================== */
+const BUILTIN = [
+{n:31,en:["There is a convenience store over there."],zh:"那裡有一間便利商店。"},
+{n:32,en:["What is there in the library?"],zh:"圖書館裡有什麼？"},
+{n:33,en:["Can't Sherry play the violin?","Yes, she can."],lab:["A: ","B: "],zh:"A：雪麗不會拉小提琴嗎？ B：不，她會。"},
+{n:34,en:["We cannot buy drinks during break time."],zh:"我們在休息時間不能買飲料。"},
+{n:35,en:["Are you not able to help me?"],zh:"你不能幫我嗎？"},
+];
+/* ===================================================================== */
+
+{
+const $=id=>document.getElementById(id);
+const esc=t=>String(t).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const KEY='jiaju_custom_v1',PREF='jiaju_pref_v1';
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
+let custom=load(KEY,[]),S=[],W=[];
+const list=$('list');
+
+function render(){
+ stopSpeak();stopMic();
+ S=[...BUILTIN,...custom.map(c=>({...c,custom:true}))];
+ let k=0;W=[];
+ list.innerHTML=S.map((s,i)=>{
+  const a=[];
+  const html=s.en.map((t,j)=>(s.lab&&s.lab[j]?esc(s.lab[j]):'')+t.split(/\s+/).filter(Boolean).map(w=>{a.push({w,id:k});return `<span class="w" id="w${k++}">${esc(w)}</span>`}).join(' ')).join('<br>');
+  W.push(a);
+  return `<div class="card" id="c${i}"><div class="n">${esc(s.n)}.</div><div class="en">${html}</div><p class="zh">${esc(s.zh||'')}</p><button data-i="${i}" data-a="play">▶ 播放</button><button class="mic" data-i="${i}" data-a="mic"${SR?'':' hidden'}>🎤 跟讀</button>${s.custom?`<button class="del" data-i="${i}" data-a="del">刪除</button>`:''}<div class="res" id="r${i}" hidden><div class="pct" id="p${i}"></div><div class="heard"><b>聽到你唸：</b><span id="h${i}"></span></div></div></div>`}).join('');
+}
+
+/* ---------- 朗讀 ---------- */
+const ss=window.speechSynthesis;let voices=[],run=0,timer=null;
+const VS=$('voice');
+const nl=l=>String(l||'en-US').replace(/_/g,'-');
+const accent=l=>{l=nl(l);return /US$/i.test(l)?'美國':/GB$/i.test(l)?'英國':/AU$/i.test(l)?'澳洲':/IN$/i.test(l)?'印度':/CA$/i.test(l)?'加拿大':/IE$/i.test(l)?'愛爾蘭':l};
+function loadVoices(){if(!ss)return;let v=ss.getVoices().filter(v=>/^en/i.test(v.lang));if(!v.length)return;
+ const seen=new Set();voices=v.filter(x=>{const key=x.name+'|'+x.lang;if(seen.has(key))return false;seen.add(key);return true});
+ voices.sort((a,b)=>(/en[-_]US/i.test(b.lang)-/en[-_]US/i.test(a.lang))||(/en[-_]GB/i.test(b.lang)-/en[-_]GB/i.test(a.lang))||(/google/i.test(b.name)-/google/i.test(a.name)));
+ const saved=load(PREF,{}).v||'';
+ VS.innerHTML=voices.map(v=>`<option value="${esc(v.name)}">【${accent(v.lang)}】${esc(v.name)}</option>`).join('');
+ if(saved&&voices.some(v=>v.name===saved))VS.value=saved}
+if(!ss)$('warn').hidden=false;else{loadVoices();ss.onvoiceschanged=loadVoices;setTimeout(()=>{if(!voices.length){loadVoices();if(!voices.length)VS.innerHTML='<option value="">裝置預設英文語音</option>'}},1500)}
+const curVoice=()=>voices.find(v=>v.name===VS.value)||null;
+function mark(i){document.querySelectorAll('.card').forEach(c=>c.classList.toggle('on',c.id==='c'+i))}
+function hw(id){document.querySelectorAll('.w.on').forEach(e=>e.classList.remove('on'));if(id!=null)$('w'+id)?.classList.add('on')}
+function utt(t,rate){const u=new SpeechSynthesisUtterance(t);const v=curVoice();u.lang=v?nl(v.lang):'en-US';if(v)u.voice=v;u.rate=rate;return u}
+function stopSpeak(){run++;clearTimeout(timer);if(ss)ss.cancel();mark(-1);hw(null)}
+function say(i,then){const r=run,rate=+R.value;mark(i);
+ if($('word').checked){const a=W[i];let j=0;const gap=+G.value*1000;
+  const nx=()=>{if(r!==run)return;if(j>=a.length){hw(null);mark(-1);then&&then();return}
+   const x=a[j++];hw(x.id);const u=utt(x.w.replace(/[?.!,"]/g,''),rate);u.onend=()=>{if(r===run)timer=setTimeout(nx,gap)};ss.speak(u)};nx();
+ }else{const s=S[i];s.en.forEach((t,j)=>{const u=utt(t,rate);if(j===s.en.length-1)u.onend=()=>{if(r!==run)return;mark(-1);then&&then()};ss.speak(u)})}}
+const R=$('rate'),RV=$('rv'),G=$('gap'),GV=$('gv');
+function show(){RV.textContent=(+R.value).toFixed(2)+'×';GV.textContent=(+G.value).toFixed(1)+' 秒';$('gapbox').hidden=!$('word').checked;
+ document.querySelectorAll('#pre button').forEach(b=>b.classList.toggle('sel',Math.abs(b.dataset.p-R.value)<0.01));
+ save(PREF,{r:R.value,g:G.value,w:$('word').checked,v:VS.value})}
+{const v=load(PREF,null);if(v){if(v.r)R.value=v.r;if(v.g)G.value=v.g;$('word').checked=!!v.w}}
+[R,G,$('word')].forEach(e=>{e.addEventListener('input',show);e.addEventListener('change',show)});
+VS.addEventListener('change',()=>{show();if(ss){stopSpeak();ss.speak(utt('Hello, this is my voice.',+R.value))}});
+$('pre').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;R.value=b.dataset.p;show()});
+$('all').onclick=()=>{if(!ss)return;stopSpeak();stopMic();let i=0;const next=()=>{if(i<S.length)say(i++,next)};next()};
+$('stop').onclick=()=>{stopSpeak();stopMic()};
+
+/* ---------- 跟讀評分 ---------- */
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+if(!SR)$('micwarn').hidden=false;
+const norm=t=>t.toLowerCase().replace(/[’‘]/g,"'").replace(/can't/g,'can not').replace(/cannot/g,'can not').replace(/won't/g,'will not').replace(/n't/g,' not').replace(/i'm/g,'i am').replace(/'re/g,' are').replace(/'s/g,' is').replace(/'ll/g,' will').replace(/[^a-z0-9' ]/g,' ').split(/\s+/).filter(Boolean);
+function score(i,heard){
+ const tw=W[i],t=tw.map(x=>norm(x.w)),flat=[],own=[];t.forEach((ws,ix)=>ws.forEach(w=>{flat.push(w);own.push(ix)}));
+ const h=norm(heard),m=flat.length,n=h.length,L=Array.from({length:m+1},()=>new Array(n+1).fill(0));
+ for(let a=m-1;a>=0;a--)for(let b=n-1;b>=0;b--)L[a][b]=flat[a]===h[b]?L[a+1][b+1]+1:Math.max(L[a+1][b],L[a][b+1]);
+ const hit=new Array(m).fill(false);let a=0,b=0;while(a<m&&b<n){if(flat[a]===h[b]){hit[a]=true;a++;b++}else if(L[a+1][b]>=L[a][b+1])a++;else b++}
+ const ok=hit.filter(Boolean).length,extra=Math.max(0,n-ok);
+ const pct=m?Math.max(0,Math.round(100*ok/(m+extra*0.5))):0;
+ tw.forEach((x,ix)=>{const good=own.every((o,p)=>o!==ix||hit[p]);const e=$('w'+x.id);e.classList.remove('ok','miss');e.classList.add(good?'ok':'miss')});
+ $('r'+i).hidden=false;const P=$('p'+i);P.textContent=heard?pct+'%':'';P.style.color=pct>=90?'var(--ok)':pct>=60?'var(--acc)':'var(--bad)';
+ $('h'+i).textContent=heard||'（沒有聽到聲音，請再按一次）';
+}
+let recI=-1,buf='',part='',rec=null,errMsg='';
+const btn=i=>document.querySelector(`.mic[data-i="${i}"]`);
+function reset(i){const b=btn(i);if(b){b.classList.remove('rec');b.textContent='🎤 再唸一次'}}
+function finish(){const i=recI;if(i<0)return;recI=-1;reset(i);
+ if(errMsg){$('p'+i).textContent='';$('h'+i).textContent=errMsg;return}
+ score(i,(buf+' '+part).trim())}
+function stopMic(){if(recI<0||!rec)return;try{rec.stop()}catch(e){finish()}}
+function startMic(i){
+ stopSpeak();buf='';part='';errMsg='';recI=i;const b=btn(i);b.classList.add('rec');b.textContent='⏹ 唸完了';
+ $('r'+i).hidden=false;$('p'+i).textContent='…';$('h'+i).textContent='請開始唸';
+ W[i].forEach(x=>$('w'+x.id).classList.remove('ok','miss'));
+ rec=new SR();rec.lang='en-US';rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=1;
+ rec.onresult=e=>{if(recI!==i)return;let f='',p='';for(let r=0;r<e.results.length;r++){const t=e.results[r][0].transcript;if(e.results[r].isFinal)f+=' '+t;else p+=' '+t}buf=f.trim();part=p.trim();$('h'+i).textContent=(buf+' '+part).trim()||'請開始唸'};
+ rec.onerror=e=>{errMsg=e.error==='not-allowed'||e.error==='service-not-allowed'?'麥克風沒有被允許：點網址列左邊的圖示 →「權限」→ 允許麥克風，再重新整理':e.error==='no-speech'?'':e.error==='network'?'語音辨識需要網路，請確認已連線':e.error==='aborted'?'':'麥克風無法啟動，請再按一次'};
+ rec.onend=()=>{if(recI===i)finish()};
+ try{rec.start()}catch(e){errMsg='麥克風無法啟動，請再按一次';finish()}
+}
+list.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;
+ if(b.dataset.a==='play'){if(!ss)return;stopMic();stopSpeak();say(i)}
+ else if(b.dataset.a==='mic'){if(recI===i)stopMic();else{if(recI>=0)stopMic();startMic(i)}}
+ else if(b.dataset.a==='del'){const ci=i-BUILTIN.length;if(ci>=0&&confirm('刪除這一句？')){custom.splice(ci,1);save(KEY,custom);render()}}});
+
+/* ---------- 自己新增 ---------- */
+$('addbtn').onclick=()=>{
+ const lines=$('newtxt').value.split('\n').map(s=>s.trim()).filter(Boolean);let added=0,bad=0;
+ let next=Math.max(0,...BUILTIN.map(s=>+s.n||0),...custom.map(s=>+s.n||0))+1;
+ lines.forEach(line=>{const [enRaw,zh='']=line.split(/\s*[|｜]\s*/);if(!enRaw||!/[a-z]/i.test(enRaw)){bad++;return}
+  const parts=enRaw.split(/\s*\/\s*/).filter(Boolean);
+  const item={n:next++,en:parts,zh:zh.trim()};if(parts.length===2)item.lab=['A: ','B: '];
+  custom.push(item);added++});
+ save(KEY,custom);render();$('newtxt').value='';
+ $('addmsg').textContent=added?`已加入 ${added} 句${bad?`，${bad} 行看不懂沒加入`:''}。`:'沒有加入，請檢查格式。';
+ if(added)list.lastElementChild?.scrollIntoView({behavior:'smooth'})};
+$('clr').onclick=()=>{if(!custom.length){$('addmsg').textContent='目前沒有自己新增的句子。';return}
+ if(confirm('清除所有自己新增的句子？')){custom=[];save(KEY,custom);render();$('addmsg').textContent='已清除。'}};
+
+render();show();
+}
+</script>
+</body>
+</html>
