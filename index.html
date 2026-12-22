@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>佳句朗讀</title>
+<title>英文佳句朗讀</title>
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#fbfbf2,#0d1c24);--ink:light-dark(#13242e,#eef4f6);--sea:light-dark(#bfe3ee,#17394a);--acc:#d6127e;--line:light-dark(#d9dccb,#24414f);--ok:light-dark(#1d7a3a,#5fd38a);--bad:light-dark(#b3261e,#ff8a80)}
 *{box-sizing:border-box;min-width:0}
@@ -60,6 +60,7 @@ code{background:var(--sea);padding:0 4px;border-radius:4px}
 <header><div>
 <h1>英文佳句朗讀</h1>
 <p>先聽「▶ 播放」，再按「🎤 跟讀」自己唸一次，看看有幾 % 像。</p>
+<div class="sp"><label for="grp">單元</label><select id="grp"></select></div>
 <div class="sp"><label for="voice">聲音</label><select id="voice"><option value="">（載入中…）</option></select></div>
 <div class="sp"><label for="rate">速度</label><input id="rate" type="range" min="0.1" max="1.2" step="0.05" value="0.6"><output id="rv">0.60×</output></div>
 <div class="pre" id="pre"><button data-p="0.2">超慢</button><button data-p="0.4">很慢</button><button data-p="0.6">慢</button><button data-p="0.8">稍慢</button><button data-p="1">正常</button></div>
@@ -87,19 +88,106 @@ code{background:var(--sea);padding:0 4px;border-radius:4px}
 
 <script>
 /* =====================================================================
-   佳句資料：要增加佳句，在這裡照格式往下加一行即可
-   n  = 編號
-   en = 英文（對話句放兩句，例如 ["Can't Sherry play the violin?","Yes, she can."]）
-   lab = 對話標籤（可省略），例如 ["A: ","B: "]
+   佳句資料：每一組是一個 { t: 組名, items: [...] }
+   n  = 編號（數字或文字）
+   en = 英文；對話或同義句放多句，例如 ["Can't Sherry play the violin?","Yes, she can."]
+   lab = 每句前面的標籤（可省略），例如 ["A: ","B: "]、["","= "]
    zh = 中文翻譯
    ===================================================================== */
-const BUILTIN = [
+const AB=["A: ","B: "],EQ=["","= "];
+const GROUPS = [
+{t:"佳句 No.1–5（10/31–11/1）",items:[
+{n:1,en:["Eating lots of vegetables is important for good health."],zh:"多吃蔬菜對保持健康至關重要。"},
+{n:2,en:["It is very important to believe in yourself."],zh:"相信自己是非常重要的。"},
+{n:3,en:["Jason tried not to laugh at my funny jokes."],zh:"傑森試著不要因為我好笑的笑話而笑出來。"},
+{n:4,en:["Cindy forgot telling the same story."],zh:"辛蒂忘記她說過一樣的故事。"},
+{n:5,en:["She practices playing the violin every day."],zh:"她每天練習拉小提琴。"}]},
+{t:"佳句 No.6–10（11/7–11/8）",items:[
+{n:6,en:["I was cooking lunch at that time."],zh:"我當時正在做午餐。"},
+{n:7,en:["Jimmy was listening to music while his mother was mopping the floor."],zh:"當吉米的媽媽在拖地時，他正在聽音樂。"},
+{n:8,en:["Why didn't you come to the party yesterday?"],lab:["A: "],zh:"你為什麼昨天沒來派對？"},
+{n:9,en:["I didn't come to the party because I was sick.","I was sick, so I didn't come to the party."],lab:["B: ","= "],zh:"因為我生病了，所以昨天沒來派對。"},
+{n:10,en:["Turn right, and you can see the station on your left."],zh:"右轉後，你就能在左側看到車站。"}]},
+{t:"佳句 No.11–15（11/14–11/15）",items:[
+{n:11,en:["Did Maya arrive at the airport last Friday?","Yes, she did."],lab:AB,zh:"A：瑪雅上週五到達機場了嗎？ B：是的，她到了。"},
+{n:12,en:["We wrote a letter and put it on the desk this morning."],zh:"我們今天早上寫了一封信，並把它放在書桌上了。"},
+{n:13,en:["There was a fire a few days ago."],zh:"幾天前發生了一場火災。"},
+{n:14,en:["There were a lot of people at the museum then."],zh:"當時博物館裡有很多人。"},
+{n:15,en:["Wendy studied math with her classmates yesterday."],zh:"溫蒂昨天和她的同學一起讀了數學。"}]},
+{t:"佳句 No.16–20（11/21–11/22）",items:[
+{n:16,en:["The sun rises in the east."],zh:"太陽從東方升起。"},
+{n:17,en:["Does he like to eat fruit?","Yes, he does. He likes to eat fruit."],lab:AB,zh:"A：他喜歡吃水果嗎？ B：是，他喜歡。他喜歡吃水果。"},
+{n:18,en:["Never eat snacks before dinner, Linda."],zh:"琳達，飯前絕對不要吃零食。"},
+{n:19,en:["Where does Dan usually practice basketball after school?"],zh:"丹放學後通常去哪裡練習籃球？"},
+{n:20,en:["How often does your family visit your grandma?","They visit my grandma three times a week."],lab:AB,zh:"A：你的家人們多久去看一次你的祖母？ B：一週三次。"}]},
+{t:"佳句 No.21–25（11/28–11/29）",items:[
+{n:21,en:["These men are walking to the bus station."],zh:"這些男士正在步行前往公車站。"},
+{n:22,en:["I caught two geese, and he caught a lot of fish."],zh:"我抓了兩隻鵝，他釣到了很多魚。"},
+{n:23,en:["How many pens do you have in your pencil case?"],zh:"你的鉛筆盒裡有幾支筆？"},
+{n:24,en:["How much cake is there on the table?","There are two pieces of cake."],lab:AB,zh:"A：桌上有多少蛋糕？ B：有兩片。"},
+{n:25,en:["How much are these socks?","They are NT$ 200."],lab:AB,zh:"A：這些襪子多少錢？ B：它們是新臺幣 200 元。"}]},
+{t:"佳句 No.26–30（12/5–12/6）",items:[
+{n:26,en:["What time is it?","It's seven thirty a.m."],lab:AB,zh:"A：現在幾點了？ B：現在是早上七點半。"},
+{n:27,en:["It is a quarter to ten."],zh:"現在是九點四十五分。（現在是差一刻十點。）"},
+{n:28,en:["They had a lot of rain in Keelung last month."],zh:"上個月基隆下很多雨。"},
+{n:29,en:["It snows a little in Tokyo in winter."],zh:"東京冬天會下一點雪。"},
+{n:30,en:["How is the weather in Japan in autumn?","What is the weather like in Japan in autumn?"],lab:EQ,zh:"日本秋天的天氣如何？"}]},
+{t:"佳句 No.31–35（12/19–12/20）",items:[
 {n:31,en:["There is a convenience store over there."],zh:"那裡有一間便利商店。"},
 {n:32,en:["What is there in the library?"],zh:"圖書館裡有什麼？"},
-{n:33,en:["Can't Sherry play the violin?","Yes, she can."],lab:["A: ","B: "],zh:"A：雪麗不會拉小提琴嗎？ B：不，她會。"},
+{n:33,en:["Can't Sherry play the violin?","Yes, she can."],lab:AB,zh:"A：雪麗不會拉小提琴嗎？ B：不，她會。"},
 {n:34,en:["We cannot buy drinks during break time."],zh:"我們在休息時間不能買飲料。"},
-{n:35,en:["Are you not able to help me?"],zh:"你不能幫我嗎？"},
+{n:35,en:["Are you not able to help me?"],zh:"你不能幫我嗎？"}]},
+{t:"佳句 No.36–40（12/26–12/27）",items:[
+{n:36,en:["Are Claire and Kate having dinner now?"],zh:"克雷爾和凱特現在正在吃晚餐嗎？"},
+{n:37,en:["I have a car now, so I can take you anywhere."],zh:"我現在有輛車，所以可以帶你去任何地方。"},
+{n:38,en:["Look! They are picnicking in the park."],zh:"看！他們正在公園裡野餐。"},
+{n:39,en:["Which do you like, dogs or cats?","I like both."],lab:AB,zh:"A：你喜歡哪一個，狗還是貓？ B：我兩個都喜歡。"},
+{n:40,en:["Which color does Ray like, blue, green or purple?","He likes none of them."],lab:AB,zh:"A：睿喜歡哪一個顏色，藍色、綠色還是紫色？ B：他全都不喜歡。"}]},
+{t:"佳句 No.41–45（1/9–1/10）",items:[
+{n:41,en:["What's in that box over there?","Those are our new English books."],lab:AB,zh:"A：那邊盒子裡裝的是什麼？ B：那些是我們的新英語書。"},
+{n:42,en:["These photos here are much better than those photos in the book."],zh:"這兒的這些照片比書裡的那些照片好多了。"},
+{n:43,en:["Always be on time for school, or Mr. Lin will be angry at you."],zh:"務必要準時到校，否則林老師會生氣。"},
+{n:44,en:["Let's not chat in the library. Be quiet!"],zh:"我們別在圖書館聊天。保持安靜！"},
+{n:45,en:["Don't feed the animals in the zoo."],zh:"請勿餵食動物園裡的動物。"}]},
+{t:"佳句 No.46–50（1/16–1/17）",items:[
+{n:46,en:["Aren't you a doctor?","No, I'm not. I am a teacher."],lab:AB,zh:"A：你不是醫生嗎？ B：對啊，我不是。我是一名老師。"},
+{n:47,en:["Lana isn't Mandy's best friend."],zh:"拉娜不是曼迪最好的朋友。"},
+{n:48,en:["Miss Guo is those students' teacher."],zh:"郭老師是那些學生的老師。"},
+{n:49,en:["I eat an egg and three potatoes every day."],zh:"我每天吃一顆雞蛋和三顆馬鈴薯。"},
+{n:50,en:["Meg and Kevin's mom is a teacher. She is very nice."],zh:"梅格和凱文的媽媽是老師。她人非常好。"}]},
+{t:"佳句總複習 1（1/23–1/24）",items:[
+{n:"總1-1",en:["Is Jenny not at home?","Yes, she is."],lab:AB,zh:"A：珍妮不在家嗎？ B：沒有啊，她在家。"},
+{n:"總1-2",en:["This is my mobile phone, and that is your mobile phone over there."],zh:"這是我的手機，而那邊那隻是你的手機。"},
+{n:"總1-3",en:["My uncle is leaving for Australia tomorrow."],zh:"我叔叔明天要出發去澳大利亞。"},
+{n:"總1-4",en:["There is someone looking for him."],zh:"有人正在找他。"},
+{n:"總1-5",en:["Students usually eat their lunch at school at noon."],zh:"學生們通常中午在學校吃午餐。"}]},
+{t:"佳句總複習 2（1/30–1/31）",items:[
+{n:"總2-1",en:["Mom needs three loaves of toast."],zh:"媽媽需要三條吐司麵包。"},
+{n:"總2-2",en:["Our school finishes at 13:00 on Fridays."],zh:"我們學校每週五下午一點放學。"},
+{n:"總2-3",en:["My aunt used her new laptop just now."],zh:"我姑姑剛才用了她的新筆記型電腦。"},
+{n:"總2-4",en:["How did Tanya go to school yesterday?","She took the MRT there."],lab:AB,zh:"A：譚雅昨天怎麼去學校？ B：她搭捷運。"},
+{n:"總2-5",en:["It started to rain as I got off the bus."],zh:"我一下公車，天就開始下雨了。"}]},
+{t:"佳句總複習 3（2/13–2/14）",items:[
+{n:"總3-1",en:["To win the basketball game is very important for me."],zh:"贏得這場籃球比賽對我而言非常重要。"},
+{n:"總3-2",en:["Matty saw a strange man when he walked out of the school gate."],zh:"梅蒂走出校門時看到一個奇怪的人。"},
+{n:"總3-3",en:["When did Tinny make the cake?","She made the cake two hours ago."],lab:AB,zh:"A：蒂妮是什麼時候做這個蛋糕的？ B：她兩小時前做的。"},
+{n:"總3-4",en:["Does Kourtney always clean her room on the weekend?"],zh:"寇特妮總是會在週末整理房間嗎？"},
+{n:"總3-5",en:["Amy has little time to hang out with her friends."],zh:"艾咪幾乎沒時間跟她的朋友出門玩。"}]},
+{t:"佳句總複習 4（2/20–2/21）",items:[
+{n:"總4-1",en:["The weather is cloudy and windy in January.","It is cloudy and windy in January."],lab:EQ,zh:"一月的天氣多雲又有風。"},
+{n:"總4-2",en:["Can your sister play soccer?","No, she can't, but she can play basketball."],lab:AB,zh:"A：你妹妹會踢足球嗎？ B：不，她不會，但她會打籃球。"},
+{n:"總4-3",en:["Which does Ray like to eat, rice, noodles or steak?","He likes to eat steak."],lab:AB,zh:"A：睿喜歡吃哪一個，飯、麵還是牛排？ B：他喜歡吃牛排。"},
+{n:"總4-4",en:["Timmy, stay where you are, please."],zh:"蒂米，請待在原地不要動。"},
+{n:"總4-5",en:["Who is in the classroom?","Tom and Mary are."],lab:AB,zh:"A：誰在教室裡？ B：湯姆和瑪麗（在）。"}]},
+{t:"佳句總複習 5（2/27–2/28）",items:[
+{n:"總5-1",en:["The dog is cute. It's chasing its toy."],zh:"這隻狗很可愛。牠正在追著它的玩具。"},
+{n:"總5-2",en:["What are those?","They're my brother's cards."],lab:["Sue: ","Willy: "],zh:"蘇：那些是什麼？ 威利：它們是我哥哥的卡片。"},
+{n:"總5-3",en:["What subject do you like?","I like Math."],lab:AB,zh:"A：你喜歡什麼科目？ B：我喜歡數學。"},
+{n:"總5-4",en:["Think about what you can do and can not do."],zh:"想一想你可以做什麼，可以不做什麼。"},
+{n:"總5-5",en:["There isn't much rain in the deserts in Africa."],zh:"非洲的沙漠地區不會下很多雨。"}]},
 ];
+const DEFAULT_GROUP = "佳句 No.31–35（12/19–12/20）";
 /* ===================================================================== */
 
 {
@@ -110,10 +198,19 @@ const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch(e){re
 const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
 let custom=load(KEY,[]),S=[],W=[];
 const list=$('list');
+const GSEL=$('grp');
+function fillGroups(){const cur=GSEL.value||load(PREF,{}).grp;
+ GSEL.innerHTML=GROUPS.map((x,i)=>`<option value="${i}">${esc(x.t)}</option>`).join('')+(custom.length?`<option value="custom">自己新增的佳句（${custom.length}）</option>`:'')+'<option value="all">全部（從頭到尾）</option>';
+ const def=String(Math.max(0,GROUPS.findIndex(x=>x.t===DEFAULT_GROUP)));
+ GSEL.value=[...GSEL.options].some(o=>o.value===cur)?cur:def}
+fillGroups();
 
 function render(){
  stopSpeak();stopMic();
- S=[...BUILTIN,...custom.map(c=>({...c,custom:true}))];
+ const g=GSEL.value;
+ if(g==='all')S=[...GROUPS.flatMap(x=>x.items),...custom.map((c,ci)=>({...c,custom:true,ci}))];
+ else if(g==='custom')S=custom.map((c,ci)=>({...c,custom:true,ci}));
+ else S=[...(GROUPS[+g]||GROUPS[0]).items];
  let k=0;W=[];
  list.innerHTML=S.map((s,i)=>{
   const a=[];
@@ -147,7 +244,7 @@ function say(i,then){const r=run,rate=+R.value;mark(i);
 const R=$('rate'),RV=$('rv'),G=$('gap'),GV=$('gv');
 function show(){RV.textContent=(+R.value).toFixed(2)+'×';GV.textContent=(+G.value).toFixed(1)+' 秒';$('gapbox').hidden=!$('word').checked;
  document.querySelectorAll('#pre button').forEach(b=>b.classList.toggle('sel',Math.abs(b.dataset.p-R.value)<0.01));
- save(PREF,{r:R.value,g:G.value,w:$('word').checked,v:VS.value})}
+ save(PREF,{r:R.value,g:G.value,w:$('word').checked,v:VS.value,grp:GSEL.value})}
 {const v=load(PREF,null);if(v){if(v.r)R.value=v.r;if(v.g)G.value=v.g;$('word').checked=!!v.w}}
 [R,G,$('word')].forEach(e=>{e.addEventListener('input',show);e.addEventListener('change',show)});
 VS.addEventListener('change',()=>{show();if(ss){stopSpeak();ss.speak(utt('Hello, this is my voice.',+R.value))}});
@@ -190,21 +287,22 @@ function startMic(i){
 list.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i;
  if(b.dataset.a==='play'){if(!ss)return;stopMic();stopSpeak();say(i)}
  else if(b.dataset.a==='mic'){if(recI===i)stopMic();else{if(recI>=0)stopMic();startMic(i)}}
- else if(b.dataset.a==='del'){const ci=i-BUILTIN.length;if(ci>=0&&confirm('刪除這一句？')){custom.splice(ci,1);save(KEY,custom);render()}}});
+ else if(b.dataset.a==='del'){const ci=S[i].ci;if(ci>=0&&confirm('刪除這一句？')){custom.splice(ci,1);save(KEY,custom);fillGroups();render()}}});
+GSEL.addEventListener('change',()=>{show();render();window.scrollTo({top:0})});
 
 /* ---------- 自己新增 ---------- */
 $('addbtn').onclick=()=>{
  const lines=$('newtxt').value.split('\n').map(s=>s.trim()).filter(Boolean);let added=0,bad=0;
- let next=Math.max(0,...BUILTIN.map(s=>+s.n||0),...custom.map(s=>+s.n||0))+1;
+ let next=Math.max(0,...GROUPS.flatMap(x=>x.items).map(s=>+s.n).filter(Number.isFinite),...custom.map(s=>+s.n).filter(Number.isFinite))+1;
  lines.forEach(line=>{const [enRaw,zh='']=line.split(/\s*[|｜]\s*/);if(!enRaw||!/[a-z]/i.test(enRaw)){bad++;return}
   const parts=enRaw.split(/\s*\/\s*/).filter(Boolean);
   const item={n:next++,en:parts,zh:zh.trim()};if(parts.length===2)item.lab=['A: ','B: '];
   custom.push(item);added++});
- save(KEY,custom);render();$('newtxt').value='';
+ save(KEY,custom);if(added)GSEL.value='custom';fillGroups();if(added)GSEL.value='custom';show();render();$('newtxt').value='';
  $('addmsg').textContent=added?`已加入 ${added} 句${bad?`，${bad} 行看不懂沒加入`:''}。`:'沒有加入，請檢查格式。';
  if(added)list.lastElementChild?.scrollIntoView({behavior:'smooth'})};
 $('clr').onclick=()=>{if(!custom.length){$('addmsg').textContent='目前沒有自己新增的句子。';return}
- if(confirm('清除所有自己新增的句子？')){custom=[];save(KEY,custom);render();$('addmsg').textContent='已清除。'}};
+ if(confirm('清除所有自己新增的句子？')){custom=[];save(KEY,custom);fillGroups();show();render();$('addmsg').textContent='已清除。'}};
 
 render();show();
 }
