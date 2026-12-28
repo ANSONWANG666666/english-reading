@@ -81,6 +81,18 @@ select{background:var(--card);border:2px solid var(--ink);border-radius:20px;min
 @keyframes shake{25%{transform:translateX(-6px)}75%{transform:translateX(6px)}}
 .shake{animation:shake .3s}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+.tabs{display:flex;gap:8px;margin:16px 0 4px;overflow-x:auto}
+.tabs button{flex:1;min-width:96px;background:var(--card);border:2px solid var(--line);border-radius:18px;padding:8px 10px;min-height:64px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.2}
+.tabs button small{font-weight:400;font-size:13px;color:var(--mute)}
+.tabs button.sel{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card))}
+.bar{display:flex;align-items:center;gap:10px;margin:10px 0}
+.empty{background:var(--card);border:2px dashed var(--acc);border-radius:22px;padding:28px 18px;text-align:center;margin:12px 0}
+.empty .ic{font-size:48px}
+.tools{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 0}
+.tools button,.tools .btnlike{min-height:42px;padding:0 14px;font-size:15px}
+.sw{display:flex;align-items:center;gap:8px;font-weight:800;min-height:44px}
+.sw input{width:22px;height:22px;accent-color:var(--acc)}
+.lv .sub em{font-style:normal}
 </style>
 </head>
 <body>
@@ -93,141 +105,159 @@ select{background:var(--card);border:2px solid var(--ink);border-radius:20px;min
 <main class="wrap" id="app"></main>
 
 <script>
-/* =====================================================================
-   單字資料：每一組是一關 { t: 關卡名, w: [[英文, 中文, 例句(可省略)], ...] }
-   要增加單字，照格式往下加一組即可（一關建議 6～10 個）
-   ===================================================================== */
-const LEVELS = [
-{t:"地點",w:[["convenience store","便利商店","There is a convenience store over there."],["library","圖書館","What is there in the library?"],["museum","博物館","There were a lot of people at the museum then."],["airport","機場","Did Maya arrive at the airport last Friday?"],["station","車站","You can see the station on your left."],["classroom","教室","Who is in the classroom?"],["park","公園","They are picnicking in the park."],["zoo","動物園","Don't feed the animals in the zoo."]]},
-{t:"食物",w:[["vegetable","蔬菜","Eating lots of vegetables is important for good health."],["fruit","水果","He likes to eat fruit."],["snack","零食","Never eat snacks before dinner."],["steak","牛排","He likes to eat steak."],["noodles","麵","Rice, noodles or steak?"],["toast","吐司","Mom needs three loaves of toast."],["potato","馬鈴薯","I eat three potatoes every day."],["egg","雞蛋","I eat an egg every day."]]},
-{t:"天氣與季節",w:[["weather","天氣","How is the weather in Japan?"],["cloudy","多雲的","It is cloudy in January."],["windy","有風的","It is cloudy and windy."],["rain","雨；下雨","It started to rain."],["snow","雪；下雪","It snows a little in Tokyo."],["autumn","秋天","How is the weather in autumn?"],["winter","冬天","It snows in winter."],["desert","沙漠","There isn't much rain in the deserts."]]},
-{t:"動作",w:[["practice","練習","She practices playing the violin."],["believe","相信","Believe in yourself."],["laugh","笑","Jason tried not to laugh."],["forget","忘記","Cindy forgot telling the same story."],["arrive","到達","She arrived at the airport."],["visit","拜訪","They visit my grandma three times a week."],["chase","追逐","It's chasing its toy."],["feed","餵食","Don't feed the animals."]]},
-{t:"生活用品",w:[["violin","小提琴","She plays the violin."],["laptop","筆記型電腦","My aunt used her new laptop."],["mobile phone","手機","This is my mobile phone."],["pencil case","鉛筆盒","How many pens do you have in your pencil case?"],["socks","襪子","How much are these socks?"],["photo","照片","These photos are much better."],["letter","信","We wrote a letter."],["toy","玩具","The dog is chasing its toy."]]},
-{t:"形容詞與時間",w:[["important","重要的","It is very important."],["strange","奇怪的","Matty saw a strange man."],["quiet","安靜的","Be quiet!"],["funny","好笑的","My funny jokes."],["yesterday","昨天","Why didn't you come yesterday?"],["tomorrow","明天","My uncle is leaving tomorrow."],["usually","通常","Students usually eat lunch at school."],["always","總是","Always be on time for school."]]},
-];
-/* ===================================================================== */
-
 {
+/* ========= 基本設定 ========= */
+const PER_LEVEL=10;          /* 每關幾個字 */
+const BOOK_MAX=300;          /* 每本上限 */
 const $=id=>document.getElementById(id);
 const app=$('app');
 const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const shuf=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const K='vocab_game_v1';
-const DEF={xp:0,stars:{},custom:[],wrong:{},streak:0,last:'',rate:0.8,accent:'US'};
+const K='vocab_books_v1';
+const newBook=n=>({name:n,words:[]});
+const DEF={xp:0,stars:{},wrong:{},streak:0,last:'',rate:0.8,accent:'US',book:0,free:false,
+ books:[newBook('第一本'),newBook('第二本'),newBook('第三本')]};
 let D;try{D={...DEF,...JSON.parse(localStorage.getItem(K)||'{}')}}catch(e){D={...DEF}}
-const save=()=>{try{localStorage.setItem(K,JSON.stringify(D))}catch(e){}};
+if(!Array.isArray(D.books)||D.books.length!==3)D.books=DEF.books;
+const save=()=>{try{localStorage.setItem(K,JSON.stringify(D));return true}catch(e){alert('儲存失敗：瀏覽器空間不足。請先「匯出備份」。');return false}};
+const keyOf=w=>w[0].toLowerCase().replace(/\s+/g,' ').trim();
 
-/* 關卡清單：內建 + 自訂 */
-function allLevels(){
- const L=LEVELS.map((l,i)=>({id:'b'+i,t:l.t,w:l.w}));
- D.custom.forEach((c,i)=>L.push({id:'c'+i,t:c.t,w:c.w,custom:true}));
+/* 一本書切成很多關 */
+function levelsOf(b){const W=D.books[b].words,L=[];
+ for(let i=0;i<W.length;i+=PER_LEVEL)L.push({id:b+'-'+(i/PER_LEVEL),book:b,no:i/PER_LEVEL+1,from:i+1,to:Math.min(i+PER_LEVEL,W.length),w:W.slice(i,i+PER_LEVEL)});
  return L}
-const keyOf=w=>w[0].toLowerCase();
-function allWords(){const m=new Map();allLevels().forEach(l=>l.w.forEach(w=>m.set(keyOf(w),w)));return m}
 
-/* ---------- 語音 ---------- */
+/* ========= 語音 ========= */
 const ss=window.speechSynthesis;let voices=[];
 function loadV(){if(ss)voices=ss.getVoices().filter(v=>/^en/i.test(v.lang))}
 if(ss){loadV();ss.onvoiceschanged=loadV}
 function pickVoice(){const re=D.accent==='GB'?/en[-_]GB/i:/en[-_]US/i;
  const c=voices.filter(v=>re.test(v.lang));return c.find(v=>/google/i.test(v.name))||c[0]||voices[0]||null}
-function speak(t,rate){if(!ss)return;ss.cancel();const u=new SpeechSynthesisUtterance(t);const v=pickVoice();
+function speak(t,rate){if(!ss||!t)return;ss.cancel();const u=new SpeechSynthesisUtterance(t);const v=pickVoice();
  u.lang=v?v.lang.replace(/_/g,'-'):(D.accent==='GB'?'en-GB':'en-US');if(v)u.voice=v;u.rate=rate||D.rate;ss.speak(u)}
 
-/* ---------- 音效 ---------- */
+/* ========= 音效 ========= */
 let ac=null;
 function beep(ok){try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();
  o.type='sine';const t=ac.currentTime;const f=ok?[660,880]:[300,200];o.frequency.setValueAtTime(f[0],t);o.frequency.setValueAtTime(f[1],t+.09);
  g.gain.setValueAtTime(.15,t);g.gain.exponentialRampToValueAtTime(.001,t+.25);o.connect(g).connect(ac.destination);o.start(t);o.stop(t+.26)}catch(e){}}
 
-/* ---------- 連續天數 ---------- */
-const today=()=>{const d=new Date();return d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate()};
-function touchStreak(){const t=today();if(D.last===t)return;const y=new Date();y.setDate(y.getDate()-1);
- const ys=y.getFullYear()+'-'+(y.getMonth()+1)+'-'+y.getDate();D.streak=D.last===ys?D.streak+1:1;D.last=t;save()}
-function head(){$('xp').textContent=D.xp;
- const y=new Date();y.setDate(y.getDate()-1);const ys=y.getFullYear()+'-'+(y.getMonth()+1)+'-'+y.getDate();
- $('streak').textContent=(D.last===today()||D.last===ys)?D.streak:0}
+/* ========= 連續天數 ========= */
+const ds=d=>d.getFullYear()+'-'+(d.getMonth()+1)+'-'+d.getDate();
+const today=()=>ds(new Date());
+const yday=()=>{const y=new Date();y.setDate(y.getDate()-1);return ds(y)};
+function touchStreak(){const t=today();if(D.last===t)return;D.streak=D.last===yday()?D.streak+1:1;D.last=t;save()}
+function head(){$('xp').textContent=D.xp;$('streak').textContent=(D.last===today()||D.last===yday())?D.streak:0}
 
-/* ---------- 地圖 ---------- */
+/* ========= 地圖 ========= */
 function map(){
- if(ss)ss.cancel();head();const L=allLevels();
- let firstOpen=-1;
- const cards=L.map((l,i)=>{const s=D.stars[l.id]||0;const unlocked=i===0||(D.stars[L[i-1].id]||0)>0||s>0;
-  if(unlocked&&!s&&firstOpen<0)firstOpen=i;
-  return {l,i,s,unlocked}});
+ if(ss)ss.cancel();head();const b=D.book,B=D.books[b],L=levelsOf(b);
  const wrongN=Object.keys(D.wrong).length;
+ let firstOpen=-1;
+ const cards=L.map((l,i)=>{const s=D.stars[l.id]||0;const unlocked=D.free||i===0||(D.stars[L[i-1].id]||0)>0||s>0;
+  if(unlocked&&!s&&firstOpen<0)firstOpen=i;return {l,i,s,unlocked}});
+ const done=L.filter(l=>(D.stars[l.id]||0)>0).reduce((a,l)=>a+l.w.length,0);
  app.innerHTML=`
+ <div class="tabs" role="tablist">${D.books.map((x,i)=>`<button role="tab" aria-selected="${i===b}" class="${i===b?'sel':''}" data-b="${i}">📘 ${esc(x.name)}<small>${x.words.length} 字</small></button>`).join('')}</div>
+ ${B.words.length?`<div class="bar"><div class="prog"><i style="width:${B.words.length?done/B.words.length*100:0}%"></i></div><span class="note">已過關 ${done}/${B.words.length} 字</span></div>`:''}
+ <div class="tools">
+  <button class="primary" id="add">📷 新增單字</button>
+  ${B.words.length?`<button class="ghost" id="edit">✏️ 檢查／修改單字</button>`:''}
+  <button class="ghost" id="ren">改書名</button>
+ </div>
  ${wrongN?`<h2>📕 錯題本</h2><button class="lv review" id="rev" style="width:100%"><b>複習答錯的單字</b><span class="sub">${wrongN} 個單字等你打敗</span></button>`:''}
- <h2>🗺️ 關卡地圖</h2>
+ ${B.words.length?`<h2>🗺️ ${esc(B.name)}・關卡地圖</h2>
  <div class="levels">${cards.map(c=>`<button class="lv ${c.unlocked?'':'locked'} ${c.i===firstOpen?'cur':''}" data-i="${c.i}" ${c.unlocked?'':'disabled'}>
-  <span class="sub">第 ${c.i+1} 關${c.l.custom?'・自訂':''}</span><b>${c.unlocked?'':'🔒 '}${esc(c.l.t)}</b>
-  <span class="st">${'★'.repeat(c.s)}${'☆'.repeat(3-c.s)}</span><span class="sub">${c.l.w.length} 個單字</span></button>`).join('')}</div>
+  <span class="sub">第 ${c.l.no} 關</span><b>${c.unlocked?'':'🔒 '}第 ${c.l.from}–${c.l.to} 字</b>
+  <span class="st">${'★'.repeat(c.s)}${'☆'.repeat(3-c.s)}</span><span class="sub"><em>${esc(c.l.w[0][0])}</em> …</span></button>`).join('')}</div>`
+ :`<div class="empty"><div class="ic">📷</div><h2 style="margin:6px 0">${esc(B.name)}還沒有單字</h2>
+  <p class="note">按「新增單字」，把單字本拍照，頁面會自動認出英文和中文。每 ${PER_LEVEL} 個字會變成一關。</p>
+  <button class="primary" id="add2">📷 開始拍照新增</button></div>`}
  <h2>⚙️ 設定</h2>
  <div class="row"><label for="acc">口音</label><select id="acc"><option value="US">美國</option><option value="GB">英國</option></select>
  <label for="rt">速度</label><select id="rt"><option value="0.5">很慢</option><option value="0.65">慢</option><option value="0.8">稍慢</option><option value="1">正常</option></select>
  <button class="ghost" id="test">🔊 試聽</button></div>
- <h2>➕ 新增單字</h2>
- <button class="dark" id="add">新增一關自己的單字</button>
- <p class="note">玩法：先看卡片學單字，再闖 4 種題目（選中文、聽音選字、看中文選英文、拼字）。只有 3 顆愛心，答錯會扣，答錯的字會進錯題本。拿到 1 顆星以上就能解鎖下一關。</p>`;
- $('acc').value=D.accent;$('rt').value=String(D.rate);
+ <label class="sw"><input type="checkbox" id="free"> 全部關卡開放（不用照順序過關）</label>
+ <h2>💾 備份</h2>
+ <p class="note" style="margin-top:0">單字存在這台手機的瀏覽器裡。拍完一批記得匯出備份；換手機或平板時，用「匯入備份」就能把三本單字和進度搬過去。</p>
+ <div class="tools"><button class="ghost" id="exp">⬇️ 匯出備份</button>
+  <label class="btnlike ghost">⬆️ 匯入備份<input type="file" id="imp" accept=".json,application/json" class="vh"></label></div>
+ <p class="note">玩法：每關先看卡片學單字，再闖 4 種題目（選中文、聽音選字、看中文選英文、拼字）。只有 3 顆愛心，答錯會扣，答錯的字會進錯題本。拿到 1 顆星以上就能解鎖下一關。</p>`;
+ app.querySelectorAll('[data-b]').forEach(x=>x.onclick=()=>{D.book=+x.dataset.b;save();map()});
+ $('acc').value=D.accent;$('rt').value=String(D.rate);$('free').checked=!!D.free;
  $('acc').onchange=e=>{D.accent=e.target.value;save();speak('Hello, let us learn English!')};
  $('rt').onchange=e=>{D.rate=+e.target.value;save()};
+ $('free').onchange=e=>{D.free=e.target.checked;save();map()};
  $('test').onclick=()=>speak('Hello, let us learn English!');
- $('add').onclick=addPage;
- if($('rev'))$('rev').onclick=()=>{const m=allWords();const ws=Object.keys(D.wrong).map(k=>m.get(k)).filter(Boolean);
-  if(!ws.length){D.wrong={};save();map();return}learn({id:'review',t:'錯題本複習',w:shuf(ws).slice(0,10)})};
- app.querySelectorAll('.lv[data-i]').forEach(b=>b.onclick=()=>learn(L[+b.dataset.i]));
+ $('add').onclick=addPage;if($('add2'))$('add2').onclick=addPage;
+ if($('edit'))$('edit').onclick=editPage;
+ $('ren').onclick=()=>{const n=prompt('新的書名：',B.name);if(n&&n.trim()){B.name=n.trim().slice(0,12);save();map()}};
+ $('exp').onclick=exportData;$('imp').onchange=importData;
+ if($('rev'))$('rev').onclick=()=>{const ws=Object.values(D.wrong).map(x=>x.w).filter(Boolean);
+  if(!ws.length){D.wrong={};save();map();return}learn({id:'review',title:'錯題本複習',w:shuf(ws).slice(0,10),pool:ws})};
+ app.querySelectorAll('.lv[data-i]').forEach(x=>x.onclick=()=>{const l=L[+x.dataset.i];learn({...l,title:`${B.name}・第 ${l.no} 關`})});
  window.scrollTo({top:0})}
 
-/* ---------- 學習卡 ---------- */
+/* ========= 備份 ========= */
+function exportData(){
+ const blob=new Blob([JSON.stringify({app:'vocab-books',v:1,saved:new Date().toISOString(),data:D},null,1)],{type:'application/json'});
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+ const d=new Date();a.download=`單字備份-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}.json`;
+ document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000)}
+function importData(e){const f=e.target.files[0];e.target.value='';if(!f)return;
+ const r=new FileReader();r.onload=()=>{try{const j=JSON.parse(r.result);const d=j.data||j;
+  if(!Array.isArray(d.books)||d.books.length!==3)throw 0;
+  if(!confirm('匯入會用備份取代這台裝置上現在的三本單字和進度，確定嗎？'))return;
+  D={...DEF,...d};save();map();alert('匯入完成！')}catch(err){alert('這個檔案不是單字備份，無法匯入。')}};r.readAsText(f)}
+
+/* ========= 學習卡 ========= */
 function learn(lv){
  let i=0;const W=lv.w;
  const draw=()=>{const w=W[i];app.innerHTML=`
-  <h2>📖 ${esc(lv.t)}：先認識單字</h2>
+  <h2>📖 ${esc(lv.title)}：先認識單字</h2>
   <div class="row"><div class="prog"><i style="width:${(i+1)/W.length*100}%"></i></div><span>${i+1}/${W.length}</span></div>
   <div class="flash pop"><div class="en">${esc(w[0])}</div><div class="zh">${esc(w[1])}</div>${w[2]?`<div class="ex">${esc(w[2])}</div>`:''}</div>
   <div class="row" style="justify-content:center">
    <button class="ghost" id="pv" ${i?'':'disabled'}>← 上一個</button>
    <button class="dark" id="sp">🔊 再聽一次</button>
-   ${w[2]?`<button class="ghost" id="spx">🔊 例句</button>`:''}
    <button class="primary" id="nx">${i<W.length-1?'下一個 →':'開始闖關 ⚔️'}</button></div>
   <p class="center"><button class="ghost" id="skip">我都會了，直接闖關</button> <button class="ghost" id="home">回地圖</button></p>`;
   speak(w[0]);
-  $('sp').onclick=()=>speak(w[0]);if($('spx'))$('spx').onclick=()=>speak(w[2]);
+  $('sp').onclick=()=>speak(w[0]);
   $('pv').onclick=()=>{i--;draw()};$('nx').onclick=()=>{if(i<W.length-1){i++;draw()}else quiz(lv)};
   $('skip').onclick=()=>quiz(lv);$('home').onclick=map};
  draw()}
 
-/* ---------- 闖關 ---------- */
+/* ========= 闖關 ========= */
 const TYPES=['en2zh','listen','zh2en','spell'];
 function quiz(lv){
  touchStreak();
- const W=lv.w,pool=[...allWords().values()];
- /* 每個字出兩題，題型不同 */
- let Q=[];W.forEach((w,wi)=>{const t=shuf(TYPES);Q.push({w,t:t[0]},{w,t:t[1]})});
+ const W=lv.w;
+ const pool=lv.pool||(lv.book!=null?D.books[lv.book].words:W);
+ let Q=[];W.forEach(w=>{const t=shuf(TYPES);Q.push({w,t:t[0]},{w,t:t[1]})});
  Q=shuf(Q);for(let k=1;k<Q.length;k++)if(Q[k].w===Q[k-1].w){const j=(k+2)%Q.length;[Q[k],Q[j]]=[Q[j],Q[k]]}
- let qi=0,hearts=3,right=0,wrong=0,combo=0,best=0,gain=0;const miss=new Set();
- const distract=(w,f)=>{const others=shuf(pool.filter(x=>keyOf(x)!==keyOf(w)&&x[f]!==w[f]));const seen=new Set([w[f]]);const out=[];
-  for(const o of others){if(!seen.has(o[f])){seen.add(o[f]);out.push(o[f])}if(out.length===3)break}return shuf([w[f],...out])};
+ let qi=0,hearts=3,right=0,wrong=0,combo=0,best=0,gain=0;const miss=new Map();
+ const distract=(w,f)=>{const seen=new Set([w[f]]);const out=[];
+  for(const o of shuf(pool)){if(!seen.has(o[f])&&keyOf(o)!==keyOf(w)){seen.add(o[f]);out.push(o[f])}if(out.length===3)break}
+  return shuf([w[f],...out])};
  const draw=()=>{
   if(hearts<=0||qi>=Q.length)return result();
-  const {w,t}=Q[qi];
+  let {w,t}=Q[qi];
+  if(t!=='spell'&&distract(w,0).length<2)t='spell';
   const top=`<div class="row" style="margin-top:16px"><button class="ghost" id="quit" aria-label="離開" style="min-height:40px;padding:0 14px">✕</button>
    <div class="prog"><i style="width:${qi/Q.length*100}%"></i></div>
    <span class="hearts" aria-label="剩 ${hearts} 顆愛心">${'❤️'.repeat(hearts)}${'🤍'.repeat(3-hearts)}</span></div>
    ${combo>=3?`<p class="combo center">🔥 連對 ${combo} 題！</p>`:''}`;
   let body='';
-  if(t==='en2zh')body=`<p class="q">這個字是什麼意思？</p><div class="prompt">${esc(w[0])} <button class="ghost" id="sp" aria-label="發音" style="min-height:40px;padding:0 12px">🔊</button></div>
-   <div class="opts">${distract(w,1).map(o=>`<button class="opt" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-  if(t==='zh2en')body=`<p class="q">英文怎麼說？</p><div class="prompt">${esc(w[1])}</div>
-   <div class="opts">${distract(w,0).map(o=>`<button class="opt" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-  if(t==='listen')body=`<p class="q">聽聽看，是哪一個字？</p><button class="say" id="sp" aria-label="播放發音">🔊</button>
-   <div class="opts">${distract(w,0).map(o=>`<button class="opt" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-  if(t==='spell'){body=`<p class="q">拼拼看：${esc(w[1])}</p><div class="center"><button class="ghost" id="sp" style="min-height:40px">🔊 聽發音</button></div>
+  const opts=f=>`<div class="opts">${distract(w,f).map(o=>`<button class="opt" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
+  if(t==='en2zh')body=`<p class="q">這個字是什麼意思？</p><div class="prompt">${esc(w[0])} <button class="ghost" id="sp" aria-label="發音" style="min-height:40px;padding:0 12px">🔊</button></div>${opts(1)}`;
+  if(t==='zh2en')body=`<p class="q">英文怎麼說？</p><div class="prompt">${esc(w[1])}</div>${opts(0)}`;
+  if(t==='listen')body=`<p class="q">聽聽看，是哪一個字？</p><button class="say" id="sp" aria-label="播放發音">🔊</button>${opts(0)}`;
+  if(t==='spell')body=`<p class="q">拼拼看：${esc(w[1])}</p><div class="center"><button class="ghost" id="sp" style="min-height:40px">🔊 聽發音</button></div>
    <div class="slots" id="slots"></div><div class="tiles" id="tiles"></div>
-   <div class="row" style="justify-content:center;margin-top:14px"><button class="ghost" id="back">⌫ 退一格</button><button class="primary" id="chk" disabled>確認</button></div>`}
+   <div class="row" style="justify-content:center;margin-top:14px"><button class="ghost" id="back">⌫ 退一格</button><button class="primary" id="chk" disabled>確認</button></div>`;
   app.innerHTML=top+body+'<div id="fb"></div>';
-  $('quit').onclick=()=>{if(confirm('要離開這一關嗎？進度不會保存。'))map()};
+  $('quit').onclick=()=>{if(confirm('要離開這一關嗎？這次的分數不會保存。'))map()};
   if($('sp'))$('sp').onclick=()=>speak(w[0]);
   if(t==='listen'||t==='spell')speak(w[0]);
   if(t!=='spell')app.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{
@@ -239,8 +269,8 @@ function quiz(lv){
   const target=w[0].toLowerCase();const letters=[...target].filter(c=>/[a-z']/.test(c));
   const extra=shuf([...'abcdefghijklmnoprstuwy'].filter(c=>!letters.includes(c))).slice(0,letters.length>8?2:3);
   const tiles=shuf([...letters,...extra]).map((c,i)=>({c,i,used:false}));let picked=[];
-  const S=$('slots'),T=$('tiles');
-  const redraw=()=>{let p=0;S.innerHTML=[...target].map(c=>{if(!/[a-z']/.test(c))return '<span class="slot gap"></span>';const x=picked[p++];return `<span class="slot">${x?esc(x.c):''}</span>`}).join('');
+  const S=$('slots'),T=$('tiles');const small=letters.length>9;
+  const redraw=()=>{let p=0;S.innerHTML=[...target].map(c=>{if(!/[a-z']/.test(c))return '<span class="slot gap"></span>';const x=picked[p++];return `<span class="slot"${small?' style="width:30px;font-size:24px"':''}>${x?esc(x.c):''}</span>`}).join('');
    T.innerHTML=tiles.map(x=>`<button class="tile" data-i="${x.i}" ${x.used?'disabled':''}>${esc(x.c)}</button>`).join('');
    T.querySelectorAll('.tile').forEach(b=>b.onclick=()=>{if(picked.length>=letters.length)return;const x=tiles[+b.dataset.i];x.used=true;picked.push(x);redraw()});
    $('chk').disabled=picked.length!==letters.length};
@@ -252,8 +282,8 @@ function quiz(lv){
  function judge(ok,w){
   beep(ok);const k=keyOf(w);
   if(ok){right++;combo++;best=Math.max(best,combo);const g=10+(combo>=3?5:0);gain+=g;
-   if(lv.id==='review'&&D.wrong[k]){D.wrong[k]--;if(D.wrong[k]<=0)delete D.wrong[k]}}
-  else{wrong++;combo=0;hearts--;miss.add(k);D.wrong[k]=(D.wrong[k]||0)+1}
+   if(lv.id==='review'&&D.wrong[k]){D.wrong[k].n--;if(D.wrong[k].n<=0)delete D.wrong[k]}}
+  else{wrong++;combo=0;hearts--;miss.set(k,w);D.wrong[k]={w,n:(D.wrong[k]?.n||0)+1}}
   save();
   const praise=['太棒了！','答對了！','好厲害！','完美！','就是這樣！'];
   $('fb').innerHTML=`<div class="feedback ${ok?'ok':'no'}"><p>${ok?praise[Math.random()*praise.length|0]+(combo>=3?' 🔥':''):'差一點！'}</p>
@@ -264,8 +294,8 @@ function quiz(lv){
   const pass=hearts>0;const stars=!pass?0:wrong<=1?3:wrong<=3?2:1;
   if(pass){gain+=20+stars*10;D.xp+=gain;if(lv.id!=='review')D.stars[lv.id]=Math.max(D.stars[lv.id]||0,stars)}
   save();head();
-  const L=allLevels();const idx=L.findIndex(l=>l.id===lv.id);const nxt=pass&&idx>=0?L[idx+1]:null;
-  const missW=[...miss].map(k=>allWords().get(k)).filter(Boolean);
+  let nxt=null;if(pass&&lv.book!=null){const L=levelsOf(lv.book);nxt=L[lv.no]||null}
+  const missW=[...miss.values()];
   app.innerHTML=`<div class="big pop">${pass?'★'.repeat(stars)+'☆'.repeat(3-stars):'💔'}</div>
    <h2 class="center">${pass?(stars===3?'完美過關！':'過關了！'):'愛心用完了，再挑戰一次！'}</h2>
    <div class="stat"><div><b>${right}</b>答對</div><div><b>${wrong}</b>答錯</div><div><b>${best}</b>最高連對</div></div>
@@ -273,81 +303,119 @@ function quiz(lv){
    ${missW.length?`<h2>要再練的字</h2><ul class="wl">${missW.map(w=>`<li><b>${esc(w[0])}</b> ${esc(w[1])}</li>`).join('')}</ul>`:''}
    <div class="row" style="justify-content:center;margin-top:16px">
    <button class="ghost" id="again">再玩一次</button>
-   ${nxt?`<button class="primary" id="next">下一關：${esc(nxt.t)} →</button>`:''}
+   ${nxt?`<button class="primary" id="next">下一關：第 ${nxt.no} 關 →</button>`:''}
    <button class="dark" id="home">回地圖</button></div>`;
-  $('again').onclick=()=>quiz(lv);$('home').onclick=map;if(nxt)$('next').onclick=()=>learn(nxt)}
+  $('again').onclick=()=>quiz(lv);$('home').onclick=map;
+  if(nxt)$('next').onclick=()=>learn({...nxt,title:`${D.books[nxt.book].name}・第 ${nxt.no} 關`})}
  draw()}
 
-/* ---------- 新增單字 ---------- */
+/* ========= 文字 ↔ 單字 ========= */
+function parseLines(text){const ws=[];let bad=0;
+ text.split('\n').map(s=>s.trim()).filter(Boolean).forEach(line=>{const p=line.split(/\s*[|｜]\s*/);
+  if(p.length<2||!/[a-z]/i.test(p[0])||!p[1]){bad++;return}
+  const w=[p[0].replace(/\s+/g,' ').trim(),p[1].trim()];if(p[2]&&p[2].trim())w.push(p[2].trim());ws.push(w)});
+ return {ws,bad}}
+const toLines=W=>W.map(w=>w.filter(Boolean).join(' | ')).join('\n');
+
+/* ========= 新增單字 ========= */
 function addPage(){
- app.innerHTML=`<h2>➕ 新增一關自己的單字</h2>
- <label for="lt">關卡名稱</label><input id="lt" style="width:100%;min-height:44px;border:2px solid var(--ink);border-radius:12px;padding:0 10px;background:var(--card);margin:6px 0 12px" placeholder="例如：第 3 課單字">
+ const b=D.book,B=D.books[b];
+ app.innerHTML=`<h2>📷 新增單字到「${esc(B.name)}」</h2>
+ <div class="tabs">${D.books.map((x,i)=>`<button class="${i===b?'sel':''}" data-b="${i}">📘 ${esc(x.name)}<small>${x.words.length}/${BOOK_MAX}</small></button>`).join('')}</div>
  <div class="photo">
-  <b>📷 拍照輸入</b>
-  <p class="note" style="margin:4px 0 10px">拍單字表或課本，頁面會自動認出英文和中文，放進下面的框框，請檢查一下再按「加入」。第一次使用要連網下載辨識資料（約 3 MB），之後就會比較快。</p>
+  <b>① 拍照（可一次選多張）</b>
+  <p class="note" style="margin:4px 0 10px">頁面會自動認出英文和中文，排進下面的框框。第一次使用要連網下載辨識資料（約 3 MB）。<br>拍照小技巧：一次拍一頁、文字擺正、光線充足不反光。</p>
   <div class="row"><label class="btnlike primary">📷 拍照<input type="file" id="cam" accept="image/*" capture="environment" class="vh"></label>
   <label class="btnlike ghost">🖼️ 從相簿選<input type="file" id="pick" accept="image/*" multiple class="vh"></label></div>
-  <div id="ocrbar" hidden><div class="row" style="margin-top:10px"><div class="prog"><i id="ocrp"></i></div><span id="ocrt" style="font-size:14px">準備中…</span></div></div>
+  <div id="ocrbar" hidden><div class="row" style="margin-top:10px"><div class="prog"><i id="ocrp"></i></div></div><p id="ocrt" class="note" role="status" style="margin:6px 0 0">準備中…</p></div>
  </div>
- <label for="tx">一行一個單字：英文 | 中文 | 例句（例句可省略）</label>
- <textarea id="tx" placeholder="apple | 蘋果 | I like apples.&#10;banana | 香蕉"></textarea>
- <p class="note">每 10 個字會自動分成一關。新增的單字只存在這台裝置的瀏覽器裡；想讓每台都有，就把單字拍照傳給 Claude，請它加進檔案。</p>
- <div class="row"><button class="primary" id="ok">加入</button><button class="ghost" id="cancel">回地圖</button></div>
- <p id="msg" class="note" role="status"></p>
- ${D.custom.length?`<h2>自訂關卡</h2>${D.custom.map((c,i)=>`<div class="row" style="margin-bottom:8px"><span style="flex:1"><b>${esc(c.t)}</b>（${c.w.length} 字）</span><button class="ghost" data-d="${i}" style="min-height:40px;border-color:var(--bad);color:var(--bad)">刪除</button></div>`).join('')}`:''}`;
- $('cancel').onclick=map;
+ <label for="tx"><b>② 檢查、修改</b>：一行一個「英文 | 中文」，也可以直接打字</label>
+ <textarea id="tx" placeholder="apple | 蘋果&#10;banana | 香蕉"></textarea>
+ <p class="note">已經在這本裡的單字會自動跳過，不會重複。每 ${PER_LEVEL} 個字一關，接在最後一關後面。</p>
+ <div class="row"><button class="primary" id="ok">③ 加入「${esc(B.name)}」</button><button class="ghost" id="cancel">回地圖</button></div>
+ <p id="msg" class="note" role="status"></p>`;
+ app.querySelectorAll('[data-b]').forEach(x=>x.onclick=()=>{const keep=$('tx').value;D.book=+x.dataset.b;save();addPage();$('tx').value=keep});
+ $('cancel').onclick=()=>{if($('tx').value.trim()&&!confirm('框框裡的單字還沒加入，確定要離開嗎？'))return;map()};
  const onFiles=e=>{const fs=[...e.target.files];e.target.value='';if(fs.length)runOCR(fs)};
  $('cam').onchange=onFiles;$('pick').onchange=onFiles;
- app.querySelectorAll('[data-d]').forEach(b=>b.onclick=()=>{const i=+b.dataset.d;if(confirm('刪除「'+D.custom[i].t+'」？')){
-  D.custom.splice(i,1);
-  const st={};Object.keys(D.stars).forEach(k=>{if(k[0]!=='c'){st[k]=D.stars[k];return}const n=+k.slice(1);if(n<i)st[k]=D.stars[k];else if(n>i)st['c'+(n-1)]=D.stars[k]});D.stars=st;save();addPage()}});
  $('ok').onclick=()=>{
-  const ws=[];let bad=0;
-  $('tx').value.split('\n').map(s=>s.trim()).filter(Boolean).forEach(line=>{const p=line.split(/\s*[|｜]\s*/);
-   if(p.length<2||!/[a-z]/i.test(p[0])||!p[1]){bad++;return}ws.push([p[0].trim(),p[1].trim(),(p[2]||'').trim()].filter((x,i)=>i<2||x))});
-  if(ws.length<2){$('msg').textContent='至少要 2 個單字才能成一關，請檢查格式（英文 | 中文）。';return}
-  const base=$('lt').value.trim()||('自訂單字 '+(D.custom.length+1));
-  for(let i=0;i<ws.length;i+=10){const part=ws.slice(i,i+10);if(part.length<2&&D.custom.length){D.custom[D.custom.length-1].w.push(...part);continue}
-   D.custom.push({t:ws.length>10?base+'（'+(i/10+1)+'）':base,w:part})}
-  save();$('msg').textContent=`已加入 ${ws.length} 個單字${bad?`，有 ${bad} 行格式不對沒加入`:''}。`;setTimeout(map,900)}}
+  const {ws,bad}=parseLines($('tx').value);
+  if(!ws.length){$('msg').textContent='框框裡沒有可以加入的單字，格式是「英文 | 中文」。';return}
+  const have=new Set(B.words.map(keyOf));let dup=0,over=0,add=0;
+  ws.forEach(w=>{const k=keyOf(w);if(have.has(k)){dup++;return}if(B.words.length>=BOOK_MAX){over++;return}have.add(k);B.words.push(w);add++});
+  if(!save())return;
+  $('tx').value='';
+  $('msg').textContent=`已加入 ${add} 個字，「${B.name}」現在有 ${B.words.length} 字（${Math.ceil(B.words.length/PER_LEVEL)} 關）。`+(dup?` ${dup} 個重複的已跳過。`:'')+(bad?` ${bad} 行格式不對沒加入。`:'')+(over?` 超過 ${BOOK_MAX} 字上限，${over} 個沒加入。`:'')+' 可以繼續拍下一頁。'}}
 
-/* ---------- 拍照辨識（Tesseract.js） ---------- */
+/* ========= 檢查／修改 ========= */
+function editPage(){
+ const B=D.books[D.book];
+ app.innerHTML=`<h2>✏️ 檢查／修改「${esc(B.name)}」</h2>
+ <p class="note">共 ${B.words.length} 字。直接在框框裡改錯字；要刪掉某個字就把那一行刪掉。順序就是關卡順序（每 ${PER_LEVEL} 行一關）。</p>
+ <textarea id="tx" style="min-height:55vh">${esc(toLines(B.words))}</textarea>
+ <div class="row" style="margin-top:10px"><button class="primary" id="ok">儲存修改</button><button class="ghost" id="cancel">不存，回地圖</button>
+ <button class="ghost" id="clr" style="border-color:var(--bad);color:var(--bad)">清空這一本</button></div>
+ <p id="msg" class="note" role="status"></p>`;
+ $('cancel').onclick=map;
+ $('ok').onclick=()=>{const {ws,bad}=parseLines($('tx').value);
+  if(bad&&!confirm(`有 ${bad} 行格式不對（要「英文 | 中文」），儲存的話這些行會被刪掉。要繼續嗎？`))return;
+  const seen=new Set(),out=[];ws.forEach(w=>{const k=keyOf(w);if(!seen.has(k)){seen.add(k);out.push(w)}});
+  B.words=out.slice(0,BOOK_MAX);save();map()};
+ $('clr').onclick=()=>{if(!confirm(`確定要清空「${B.name}」的 ${B.words.length} 個單字和過關紀錄嗎？建議先匯出備份。`))return;
+  B.words=[];Object.keys(D.stars).forEach(k=>{if(k.startsWith(D.book+'-'))delete D.stars[k]});save();map()}}
+
+/* ========= 拍照辨識（Tesseract.js） ========= */
 let tessLoad=null,worker=null;
 function loadTess(){return tessLoad=tessLoad||new Promise((ok,no)=>{const s=document.createElement('script');
- s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>{tessLoad=null;no(new Error('load'))};document.head.appendChild(s)})}
+ s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>{tessLoad=null;s.remove();no(new Error('load'))};document.head.appendChild(s)})}
 function prep(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file);const img=new Image();
- img.onload=()=>{const k=Math.min(1,2200/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*k|0;c.height=img.height*k|0;
+ img.onload=()=>{const k=Math.min(1,2400/Math.max(img.width,img.height));const c=document.createElement('canvas');c.width=img.width*k|0;c.height=img.height*k|0;
   const x=c.getContext('2d');x.filter='grayscale(1) contrast(1.4)';x.drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c)};
  img.onerror=()=>{URL.revokeObjectURL(u);no(new Error('img'))};img.src=u})}
 const CJK='\u3400-\u9fff\uf900-\ufaff';
+const reCJKrun=new RegExp('[(（]?['+CJK+'][^A-Za-z]*','g');
+function cleanEn(s){
+ s=s.replace(/\[[^\]]*\]|\/[^\/]{1,25}\//g,' ');                       /* 音標 [ ] 或 / / */
+ s=s.replace(/\(\s*[a-z]{1,5}\s*\.?\s*\)/gi,' ');                        /* (n.) (adj) */
+ s=s.replace(/\b(n|v|vt|vi|adj|adv|prep|conj|pron|phr|int|aux|art|num|pl)\.(?=\s|$)/gi,' ');
+ s=s.replace(/\s(n|v|adj|adv|prep|conj|pron)$/i,' ');
+ s=s.replace(/^[\s•·*\-–—]*\d{1,3}\s*[.、,)）:]?\s*/,'');                 /* 題號 */
+ s=s.replace(/[^A-Za-z' \-]/g,' ').replace(/\s+/g,' ').trim().replace(/^['\-]+|['\-]+$/g,'');
+ return s}
+function cleanZh(s){
+ return s.replace(/[(（][^)）]{0,4}[)）]/g,'')
+  .replace(new RegExp('[^'+CJK+'，、；;…～~]','g'),'').replace(/;/g,'；').replace(/^[，、；]+|[，、；]+$/g,'')}
 function parseOCR(text){
- const out=[];let pend='';const reJoin=new RegExp('(['+CJK+'，、；。？！（）])\\s+(?=['+CJK+'，、；。？！（）])','g');
+ const out=[];let pend='';
+ const join=new RegExp('(['+CJK+'，、；。？！])\\s+(?=['+CJK+'，、；。？！])','g');
  text.split('\n').forEach(raw=>{
-  let s=raw.replace(/[（(]/g,'(').replace(/[）)]/g,')').replace(reJoin,'$1').replace(/[’‘`]/g,"'").trim();
-  s=s.replace(/^[\s•·*\-–—]*\d{1,3}\s*[.、,)）:]?\s*/,'');
-  s=s.replace(/\(\s*(n|v|vt|vi|adj|adv|prep|conj|pron|phr|int|aux|art|num)\s*\.?\s*\)/gi,' ').replace(/\b(n|v|vt|vi|adj|adv|prep|conj|pron|phr)\.(?=\s|$|['+CJK+'])/gi,' ');
-  const m=s.match(new RegExp('['+CJK+']'));
-  let en=(m?s.slice(0,m.index):s).replace(/[^A-Za-z' \-]/g,' ').replace(/\s+/g,' ').trim().replace(/^['\-]+|['\-]+$/g,'');
-  let zh=m?s.slice(m.index).replace(new RegExp('[^'+CJK+'，、；…～~]','g'),'').replace(/^[，、；]+|[，、；]+$/g,''):'';
-  if(en&&en.split(' ').length>5)en='';   /* 太長的是句子，略過 */
-  if(en&&!/[a-z]{2}/i.test(en))en='';
-  if(en&&zh){out.push(en+' | '+zh);pend=''}
-  else if(en)pend=en;
-  else if(zh&&pend){out.push(pend+' | '+zh);pend=''}
+  let s=raw.replace(/[’‘`]/g,"'").replace(join,'$1').trim();if(!s)return;
+  /* 一行可能有好幾組（兩欄排版）：英文…中文 英文…中文 */
+  const parts=[];let last=0;let m;reCJKrun.lastIndex=0;
+  while((m=reCJKrun.exec(s))){parts.push([s.slice(last,m.index),m[0]]);last=m.index+m[0].length}
+  const tail=s.slice(last);
+  parts.forEach(([en,zh])=>{let e=cleanEn(en);const z=cleanZh(zh);
+   if(e&&(e.split(' ').length>5||!/[a-z]{2}/i.test(e)))e='';
+   if(!e&&pend){e=pend}
+   if(e&&z){out.push(e+' | '+z);pend=''}else if(e)pend=e});
+  const te=cleanEn(tail);
+  if(te&&te.split(' ').length<=5&&/[a-z]{2}/i.test(te))pend=te;
  });
  return out}
 async function runOCR(files){
- const bar=$('ocrbar'),P=$('ocrp'),T=$('ocrt');bar.hidden=false;let total=0;
- let done=false;const setP=(f,t,fin)=>{if(done)return;if(fin)done=true;P.style.width=Math.round(f*100)+'%';T.textContent=t};
+ const bar=$('ocrbar'),P=$('ocrp'),T=$('ocrt');bar.hidden=false;let total=0,cur=0,done=false;
+ const setP=(f,t,fin)=>{if(done)return;if(fin)done=true;P.style.width=Math.round(f*100)+'%';T.textContent=t};
  try{
   setP(.02,'載入辨識程式…');await loadTess();
-  if(!worker)worker=await Tesseract.createWorker(['eng','chi_tra'],1,{logger:m=>{if(m.status==='recognizing text')setP(.1+.9*m.progress*(1/files.length)+(cur/files.length)*.9,'辨識中… '+Math.round(m.progress*100)+'%');else if(/load/.test(m.status))setP(.05,'下載辨識資料…')}});
-  var cur=0;
+  if(!worker)worker=await Tesseract.createWorker(['eng','chi_tra'],1,{logger:m=>{
+   if(m.status==='recognizing text')setP((cur+m.progress)/files.length,`辨識第 ${cur+1}/${files.length} 張… ${Math.round(m.progress*100)}%`);
+   else if(/load/.test(m.status))setP(.03,'下載辨識資料（第一次比較久）…')}});
+  const tx=$('tx');
   for(cur=0;cur<files.length;cur++){const c=await prep(files[cur]);const r=await worker.recognize(c);
    const got=parseOCR(r.data.text);total+=got.length;
-   if(got.length){const tx=$('tx');tx.value=(tx.value.trim()?tx.value.trim()+'\n':'')+got.join('\n')}}
-  setP(1,total?`認出 ${total} 個單字，請檢查框框裡的內容（拼字、中文）再按「加入」。`:'沒有認出單字，請拍清楚一點、讓文字擺正，或直接打字輸入。',true);
-  if(total)$('tx').scrollIntoView({behavior:'smooth',block:'center'});
+   if(got.length)tx.value=(tx.value.trim()?tx.value.trim()+'\n':'')+got.join('\n')}
+  setP(1,total?`認出 ${total} 個單字。請對照單字本檢查拼字和中文，改好再按「加入」。`:'沒有認出單字。請拍清楚一點、讓文字擺正，或直接打字輸入。',true);
+  if(total)tx.scrollIntoView({behavior:'smooth',block:'center'});
  }catch(e){setP(0,'辨識失敗：請確認有連上網路，再試一次。',true)}}
 
 map();
